@@ -1,0 +1,10 @@
+#!/bin/sh
+# Stage 1: unpack the root filesystem into memory, then hand over to systemd.
+b=/bin/busybox
+$b mount -t proc proc /proc; $b mount -t devtmpfs dev /dev
+$b mount -t tmpfs -o size=88%,mode=755 root /new
+cd /new && $b gunzip -c /root.cpio.gz | $b cpio -idm 2>/dev/null; cd /
+$b rm /root.cpio.gz
+$b mount --move /proc /new/proc; $b mount --move /dev /new/dev; $b mount -t sysfs sysfs /new/sys
+$b chroot /new /bin/bash /root/firstboot.sh; $b rm /new/root/firstboot.sh
+exec $b switch_root /new /usr/lib/systemd/systemd

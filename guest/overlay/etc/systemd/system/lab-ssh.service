@@ -1,0 +1,9 @@
+[Unit]
+Description=Practice host: ssh
+Requires=lab-net.service
+After=lab-net.service
+[Service]
+NetworkNamespacePath=/run/netns/server
+RuntimeDirectory=sshd
+RuntimeDirectoryPreserve=yes
+ExecStart=/usr/bin/unshare --uts /bin/sh -c "hostname server; exec /usr/sbin/sshd -D -o PidFile=none"

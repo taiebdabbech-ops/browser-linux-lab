@@ -1,0 +1,16 @@
+{
+  "name": "browser-linux-lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A real Linux machine, with a second host to practise networking and security on, running entirely in a browser tab.",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "@xterm/addon-fit": "0.10.0",
+    "@xterm/addon-serialize": "0.13.0",
+    "@xterm/xterm": "5.5.0",
+    "v86": "0.5.494"
+  },
+  "devDependencies": { "playwright-core": "^1.50.0" }
+}

@@ -1,0 +1,6 @@
+[Unit]
+Description=Network to the practice host
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/lab-net

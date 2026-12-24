@@ -1,0 +1,6 @@
+
+  Your user is student, password student. sudo works without a password.
+  A second machine, "server", answers at 10.10.0.20.
+  Sample files to practise on are in ~/practice.
+  There is no internet here, so apt install cannot download anything.
+

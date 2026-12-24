@@ -1,0 +1,4 @@
+127.0.0.1	localhost lab
+::1		localhost ip6-localhost
+10.10.0.10	lab
+10.10.0.20	server

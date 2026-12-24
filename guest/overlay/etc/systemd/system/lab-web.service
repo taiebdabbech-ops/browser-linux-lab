@@ -1,0 +1,8 @@
+[Unit]
+Description=Practice host: web and DNS
+Requires=lab-net.service
+After=lab-net.service
+[Service]
+NetworkNamespacePath=/run/netns/server
+ExecStart=/usr/local/sbin/lab-services
+StandardError=null

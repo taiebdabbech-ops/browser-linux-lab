@@ -1,0 +1,17 @@
+[Unit]
+Description=Terminal
+After=lab-net.service systemd-user-sessions.service
+[Service]
+ExecStart=-/sbin/agetty --autologin student --noclear --noissue --keep-baud 115200 ttyS0 xterm-256color
+Type=idle
+Restart=always
+RestartSec=0
+UtmpIdentifier=S0
+StandardInput=tty
+StandardOutput=tty
+TTYPath=/dev/ttyS0
+TTYReset=yes
+TTYVHangup=yes
+KillMode=process
+IgnoreSIGPIPE=no
+SendSIGHUP=yes

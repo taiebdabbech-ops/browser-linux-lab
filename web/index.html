@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Linux terminal</title>
+<meta name="claude:search" content="A real Linux machine running inside the browser, with a full-screen terminal. Type any command: files, users, sudo, systemd services, ssh, nmap, tcpdump, iptables, git, Python. Includes a second practice host on a private network, a list of commands to try, and a button that saves the machine. Other names: virtual Linux, online shell, web terminal, Linux lab.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ubuntu+Mono:wght@400;700&family=Ubuntu+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="lib/xterm.css">
+<style>
+/* One night palette in every theme: aubergine ground, raised plum bar, one orange accent. */
+:root{color-scheme:dark;--bg:#2a0d22;--bar:#3d1a33;--line:#5a3450;--ink:#f6eef3;--soft:#cdb5c5;--hot:#f0703a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Ubuntu Sans",Ubuntu,"Segoe UI",sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--hot);outline-offset:-2px}
+button:disabled{opacity:.45;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head>
+<body>
+<style>
+header{background:var(--bar);display:flex;align-items:center;flex-wrap:wrap;padding:0 8px 0 16px}
+h1{font-size:16px;font-weight:700;margin:0;margin-inline-end:12px}
+#note{color:var(--soft);font-size:14px;flex:1 1 90px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header button{height:44px;padding:0 12px;font-size:15px}
+header button:hover:not(:disabled),#keys button:active{background:var(--line)}
+#more[aria-expanded=true]{box-shadow:inset 0 -3px var(--hot)}
+@media(max-width:600px){h1{display:none}header{justify-content:space-between;padding:0 4px}header button{padding:0 9px}#note{order:9;flex:0 0 100%;padding:0 9px 8px}#note:empty{display:none}}
+</style>
+<header>
+  <h1>Linux terminal</h1><span id="note" role="status"></span>
+  <button id="small" aria-label="Smaller text">A−</button><button id="big" aria-label="Larger text">A+</button>
+  <button id="save" disabled>Save machine</button>
+  <button id="fresh" hidden>Start fresh</button>
+  <button id="more" aria-expanded="false" aria-controls="panel">Commands</button>
+</header>
+<style>
+main{display:grid;grid-template-columns:minmax(0,1fr);position:relative}
+main.open{grid-template-columns:minmax(0,1fr) 340px}
+#screen{padding:10px 4px 4px 14px;overflow:hidden}
+#screen .xterm{height:100%}
+#screen .xterm-viewport{background:var(--bg)!important;scrollbar-color:var(--line) transparent}
+#load{position:absolute;inset:0;background:var(--bg);display:grid;place-content:center;padding:24px;gap:14px;justify-items:start}
+#load p{margin:0;max-width:46ch}
+#stage{font-size:26px;font-weight:700;line-height:1.2}
+#track{width:min(440px,80vw);height:10px;background:var(--bar)}
+#fill{height:100%;width:0;background:var(--hot)}
+#why{color:var(--soft)}
+#retry{background:var(--hot);color:#2a0d22;font-weight:700;height:44px;padding:0 18px}
+#panel{background:var(--bar);overflow-y:auto;padding:14px 0 24px}
+#panel p{margin:0;padding:0 16px 6px;color:var(--soft);font-size:15px}
+#panel #about{margin-top:20px;font-size:14px}#panel a{color:inherit}
+#panel h2{font-size:16px;margin:16px 16px 4px}
+#panel li{list-style:none}#panel ul{margin:0;padding:0}
+#panel li button{display:block;width:100%;text-align:left;padding:7px 16px;min-height:44px}
+#panel li button:hover{background:var(--line)}
+#panel code{font:16px/1.35 "Ubuntu Mono",monospace;overflow-wrap:anywhere;display:block}
+#panel small{font-size:14px;color:var(--soft)}
+@media(max-width:760px){main.open{grid-template-columns:minmax(0,1fr)}main.open #panel{position:absolute;inset:0;z-index:5}}
+</style>
+<main id="main">
+  <div id="screen" aria-label="Terminal"></div>
+  <aside id="panel" hidden><p>Click one to type it, then press Enter.</p><div id="list"></div><p id="about">Everything runs in this browser tab; nothing you type is sent anywhere. Unofficial build made from Ubuntu 24.04 packages, Linux 6.8, nmap, tcpdump and curl, run by the <a href="https://github.com/copy/v86">v86</a> emulator. <a href="THIRD-PARTY.md">Licences and sources</a>, <a href="PACKAGES.txt">package list</a>.</p></aside>
+  <div id="load"><p id="stage">Getting the machine</p><div id="track"><div id="fill"></div></div><p id="why">The first visit downloads it. After that it opens from this browser.</p><button id="retry" hidden>Try again</button></div>
+</main>
+<style>
+#keys{display:none;background:var(--bar);overflow-x:auto}
+#keys button{flex:1 0 46px;height:46px;font-size:15px}
+#keys button[aria-pressed=true]{background:var(--hot);color:#2a0d22;font-weight:700}
+@media(pointer:coarse){#keys{display:flex}}
+</style>
+<div id="keys" role="toolbar" aria-label="Extra keys"></div>
+<script src="lib/xterm.js"></script><script src="lib/addon-fit.js"></script><script src="lib/addon-serialize.js"></script><script src="lib/libv86.js"></script>
+<script src="machine/info.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id), enc=new TextEncoder(), MB=1048576;
+const COMMANDS=[
+ ['Files',[['ls -la','everything here, hidden files too'],['cat ~/practice/README','what the sample files are'],['tree -L 2 ~','your home as a tree'],['find /etc -name "*.conf" 2>/dev/null','find files by name'],['man ls','the manual; q to leave']]],
+ ['Searching text',[['grep Failed ~/practice/auth.log | wc -l','count failed logins'],["awk '{print $1}' ~/practice/access.log | sort | uniq -c | sort -rn",'requests per address'],['cut -d, -f2,3 ~/practice/people.csv','two columns of a table']]],
+ ['Users and permissions',[['id','who you are, your groups'],['sudo adduser amine','create a user'],['chmod 640 ~/practice/auth.log','change permissions'],['sudo cat /etc/shadow','password hashes, root only']]],
+ ['Processes and services',[['top','live processes; q to leave'],['systemctl status ssh','state of a service'],['sudo systemctl restart ssh','restart it'],['journalctl -n 20','latest system messages']]],
+ ['Network',[['ip a','your addresses'],['ss -tln','ports listening here'],['ping -c 3 server','reach the second machine'],['curl http://server','its web page'],['ssh student@server','log in to it, password student']]],
+ ['Security practice',[['nmap -sV server','which services run there'],['sudo tcpdump -ni eth0','watch packets; Ctrl+C to stop'],['sudo iptables -A OUTPUT -d 10.10.0.20 -p icmp -j DROP','block ping to the server'],['sudo iptables -L -n -v','read the firewall rules'],['sudo iptables -F','clear them'],['sha256sum ~/practice/people.csv','fingerprint of a file']]]
+];
+const term=new Terminal({fontFamily:'"Ubuntu Mono","DejaVu Sans Mono",Consolas,monospace',fontSize:18,lineHeight:1.12,cursorBlink:true,scrollback:5000,
+ theme:{background:'#2a0d22',foreground:'#f6eef3',cursor:'#f0703a',cursorAccent:'#2a0d22',selectionBackground:'#7a4a6c',black:'#1b0716',red:'#ff6b62',green:'#93d04f',yellow:'#e8c14a',blue:'#7fb0f5',magenta:'#d99ad0',cyan:'#5fd0cf',white:'#e9dce5',brightBlack:'#9a7d90',brightRed:'#ff8d85',brightGreen:'#aee572',brightYellow:'#f7d873',brightBlue:'#a5c8fa',brightMagenta:'#ecbbe5',brightCyan:'#8ce6e4',brightWhite:'#ffffff'}});
+const fit=new FitAddon.FitAddon(), ser=new SerializeAddon.SerializeAddon(); term.loadAddon(fit); term.loadAddon(ser);
+let vm=null, live=false, ctrl=false, noteTimer;
+const note=(t,ms)=>{ $('note').textContent=t; clearTimeout(noteTimer); if(ms) noteTimer=setTimeout(()=>$('note').textContent='',ms) };
+
+/* storage in this browser: the downloaded machine and one saved machine */
+const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('linux-terminal',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const store=async(mode,fn)=>{const d=await db();try{return await new Promise((ok,no)=>{const t=d.transaction('kv',mode),q=fn(t.objectStore('kv'));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})}finally{d.close()}};
+const get=k=>store('readonly',s=>s.get(k)).catch(()=>null), put=(k,v)=>store('readwrite',s=>s.put(v,k)), del=k=>store('readwrite',s=>s.delete(k)).catch(()=>{});
+
+/* talking to the machine: serial 0 is the terminal, serial 1 carries clock and window size */
+let queue=[], pumping=false;
+const pump=()=>{ if(!queue.length||!vm){pumping=false;return} pumping=true; const q=queue[0]; vm.serial_send_bytes(0,q.subarray(0,200)); q.length>200?queue[0]=q.subarray(200):queue.shift(); setTimeout(pump,15) };
+const send=t=>{ if(!live)return; queue.push(enc.encode(t)); if(!pumping)pump() };
+const host=t=>vm&&live&&vm.serial_send_bytes(1,enc.encode(t+'\n'));
+const zone=()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){return 'UTC'}};
+const clock=()=>host('T '+Math.floor(Date.now()/1000)+' '+zone());
+const size=()=>{ try{fit.fit()}catch(e){} host('S '+term.cols+' '+term.rows) };
+term.onData(d=>{ if(ctrl&&d.length===1){const c=d.toUpperCase().charCodeAt(0); if(c>=64&&c<96)d=String.fromCharCode(c-64); press(false)} send(d) });
+let sizeTimer; new ResizeObserver(()=>{clearTimeout(sizeTimer);sizeTimer=setTimeout(size,120)}).observe($('screen'));
+document.addEventListener('visibilitychange',()=>document.hidden||clock());
+
+/* Ctrl+C copies when text is selected; Ctrl+V pastes */
+term.attachCustomKeyEventHandler(e=>{ if(e.type!=='keydown'||!(e.ctrlKey||e.metaKey)||e.altKey)return true; const k=e.key.toLowerCase();
+ if(k==='v')return false;
+ if(k==='c'&&(term.hasSelection()||e.shiftKey)){ e.preventDefault(); const s=term.getSelection(); if(s)navigator.clipboard.writeText(s).then(()=>note('Copied',1500),()=>document.execCommand('copy')); term.clearSelection(); return false }
+ return true });
+
+/* download with real progress */
+const show=(done,label)=>{ $('fill').style.width=(100*done)+'%'; $('stage').textContent=label };
+async function machine(){
+ const kept=await get('base'); if(kept&&kept.id===MACHINE.id)return kept.data;
+ const out=new Uint8Array(MACHINE.parts.reduce((a,p)=>a+p.bytes,0)); let at=0;
+ for(const p of MACHINE.parts){ let ok=false;
+  for(let tries=0;tries<3&&!ok;tries++){ const start=at; try{
+    const r=await fetch(p.file); if(!r.ok)throw Error('status '+r.status); const rd=r.body.getReader();
+    for(;;){const {done,value}=await rd.read(); if(done)break; out.set(value,at); at+=value.length; show(at/out.length,'Downloading '+Math.round(at/MB)+' of '+Math.round(out.length/MB)+' MB')}
+    if(at-start!==p.bytes)throw Error('incomplete'); ok=true }catch(e){ at=start; if(tries===2)throw e; await new Promise(r=>setTimeout(r,1200)) } } }
+ put('base',{id:MACHINE.id,data:out.buffer}).catch(()=>{}); return out.buffer }
+
+const pipe=async(buf,S)=>new Response(new Blob([buf]).stream().pipeThrough(new S('gzip'))).arrayBuffer();
+
+async function start(){
+ $('retry').hidden=true; show(0,'Getting the machine'); let saved=await get('saved'), state, screen=MACHINE.greeting;
+ if(saved&&saved.id===MACHINE.id){ show(1,'Opening your saved machine'); state=await pipe(saved.data,DecompressionStream); screen=saved.screen }
+ else { saved=null; state=await machine(); show(1,'Starting') }
+ await new Promise(r=>setTimeout(r,30));
+ vm=new V86({wasm_path:'lib/v86.wasm',memory_size:384*MB,vga_memory_size:2*MB,uart1:true,disable_speaker:true,disable_keyboard:true,disable_mouse:true,autostart:false,initial_state:{buffer:state}});
+ state=null; await new Promise((ok,no)=>{ vm.add_listener('emulator-ready',ok); setTimeout(()=>no(Error('timeout')),90000) });
+ let buf=[],timer=0; vm.add_listener('serial0-output-byte',b=>{ buf.push(b); if(!timer)timer=setTimeout(()=>{timer=0;const b2=buf;buf=[];term.write(new Uint8Array(b2))},6) });
+ await vm.run(); live=true;
+ $('load').remove(); size(); clock(); term.write(screen); setTimeout(size,400); term.focus();
+ $('save').disabled=false; $('fresh').hidden=!saved; if(saved)note('Saved machine from '+new Date(saved.when).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}),6000) }
+const go=()=>start().catch(e=>{ console.error(e); $('stage').textContent='The machine did not start'; $('why').textContent=/status|incomplete|fetch|network/i.test(e.message)?'The download stopped. Check your connection and try again.':'It needs about 1 GB of free memory. Close some tabs, or open this page on a computer, and try again.'; $('retry').hidden=false });
+$('retry').onclick=go;
+
+$('save').onclick=async()=>{ const b=$('save'); b.disabled=true; note('Saving, this takes a few seconds');
+ try{ const raw=await vm.save_state(), screen=ser.serialize({scrollback:300}); await put('saved',{id:MACHINE.id,when:Date.now(),screen,data:await pipe(raw,CompressionStream)}); note('Saved in this browser',4000); $('fresh').hidden=false }
+ catch(e){ console.error(e); note('Could not save: this browser has no room for it',6000) }
+ b.disabled=false; term.focus() };
+let sure=0; $('fresh').onclick=async()=>{ const b=$('fresh'); if(!sure){ b.textContent='Erase saved machine?'; sure=setTimeout(()=>{sure=0;b.textContent='Start fresh'},4000); return } await del('saved'); location.reload() };
+
+const zoom=d=>{ term.options.fontSize=Math.min(30,Math.max(11,term.options.fontSize+d)); try{localStorage.setItem('lt-font',term.options.fontSize)}catch(e){} size(); term.focus() };
+$('small').onclick=()=>zoom(-1); $('big').onclick=()=>zoom(1);
+$('more').onclick=()=>{ const open=$('panel').hidden; $('panel').hidden=!open; $('main').classList.toggle('open',open); $('more').setAttribute('aria-expanded',open); term.focus() };
+for(const [title,rows] of COMMANDS){ const h=document.createElement('h2'),u=document.createElement('ul'); h.textContent=title;
+ for(const [c,why] of rows){ const li=document.createElement('li'),b=document.createElement('button'),k=document.createElement('code'),s=document.createElement('small'); k.textContent=c; s.textContent=why; b.append(k,s); b.onclick=()=>{ send('\x15'+c); if(innerWidth<=760)$('more').click(); term.focus() }; li.append(b); u.append(li) }
+ $('list').append(h,u) }
+
+const press=on=>{ ctrl=on; $('k-ctrl').setAttribute('aria-pressed',on) };
+for(const [id,label,code] of [['esc','Esc','\x1b'],['tab','Tab','\t'],['ctrl','Ctrl'],['up','↑','\x1b[A'],['down','↓','\x1b[B'],['left','←','\x1b[D'],['right','→','\x1b[C'],['pipe','|','|'],['slash','/','/'],['dash','-','-'],['tilde','~','~']]){
+ const b=document.createElement('button'); b.id='k-'+id; b.textContent=label; b.onpointerdown=e=>e.preventDefault(); b.onclick=()=>{ code?send(code):press(!ctrl); term.focus() }; $('keys').append(b) }
+
+(async()=>{ try{const f=+localStorage.getItem('lt-font'); term.options.fontSize=f||(innerWidth<600?14:18)}catch(e){}
+ await Promise.race([Promise.all([document.fonts.load('18px "Ubuntu Mono"'),document.fonts.load('bold 18px "Ubuntu Mono"')]).catch(()=>{}),new Promise(r=>setTimeout(r,2500))]);
+ term.open($('screen')); try{fit.fit()}catch(e){} go() })();
+}
+</script>
+</body></html>

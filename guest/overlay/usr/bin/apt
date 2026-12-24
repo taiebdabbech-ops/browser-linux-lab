@@ -1,0 +1,4 @@
+#!/bin/sh
+echo "No internet in this virtual machine, so apt cannot download packages." >&2
+echo "dpkg -l lists what is already installed." >&2
+exit 100

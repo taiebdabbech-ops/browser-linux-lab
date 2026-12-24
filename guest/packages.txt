@@ -1,0 +1,9 @@
+# Installed in the guest (32-bit Ubuntu 24.04 packages). One or more per line.
+base-files base-passwd libc6 libc-bin bash bash-completion coreutils findutils
+grep sed gawk tar gzip bzip2 xz-utils hostname login passwd adduser
+ncurses-bin ncurses-base mount util-linux bsdutils bsdextrautils procps psmisc
+diffutils debianutils sudo less vim-tiny file zip unzip acl attr cron
+systemd systemd-sysv dbus dbus-user-session libpam-systemd libpam-runtime
+iproute2 iptables net-tools netcat-openbsd inetutils-telnet wget curl
+openssh-client openssh-server openssl strace lsof
+python3 git man-db manpages bc jq make busybox-static e2fsprogs perl-base dpkg

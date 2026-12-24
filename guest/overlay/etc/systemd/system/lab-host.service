@@ -1,0 +1,7 @@
+[Unit]
+Description=Browser link (clock and window size)
+[Service]
+ExecStart=/usr/local/sbin/lab-host
+Restart=always
+[Install]
+WantedBy=multi-user.target
