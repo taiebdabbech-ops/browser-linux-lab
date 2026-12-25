@@ -23,7 +23,7 @@ h1{font-size:16px;font-weight:700;margin:0;margin-inline-end:12px}
 #note{color:var(--soft);font-size:14px;flex:1 1 90px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header button{height:44px;padding:0 12px;font-size:15px}
 header button:hover:not(:disabled),#keys button:active{background:var(--line)}
-#more[aria-expanded=true]{box-shadow:inset 0 -3px var(--hot)}
+header button[aria-expanded=true]{box-shadow:inset 0 -3px var(--hot)}
 @media(max-width:600px){h1{display:none}header{justify-content:space-between;padding:0 4px}header button{padding:0 9px}#note{order:9;flex:0 0 100%;padding:0 9px 8px}#note:empty{display:none}}
 </style>
 <header>
@@ -31,6 +31,7 @@ header button:hover:not(:disabled),#keys button:active{background:var(--line)}
   <button id="small" aria-label="Smaller text">A−</button><button id="big" aria-label="Larger text">A+</button>
   <button id="save" disabled>Save machine</button>
   <button id="fresh" hidden>Start fresh</button>
+  <button id="goal" aria-expanded="false" aria-controls="mission">Mission</button>
   <button id="more" aria-expanded="false" aria-controls="panel">Commands</button>
 </header>
 <style>
@@ -45,21 +46,35 @@ main.open{grid-template-columns:minmax(0,1fr) 340px}
 #track{width:min(440px,80vw);height:10px;background:var(--bar)}
 #fill{height:100%;width:0;background:var(--hot)}
 #why{color:var(--soft)}
-#retry{background:var(--hot);color:#2a0d22;font-weight:700;height:44px;padding:0 18px}
-#panel{background:var(--bar);overflow-y:auto;padding:14px 0 24px}
-#panel p{margin:0;padding:0 16px 6px;color:var(--soft);font-size:15px}
+#retry,#act{background:var(--hot);color:#2a0d22;font-weight:700;height:44px;padding:0 18px}
+aside{background:var(--bar);overflow-y:auto;padding:14px 0 24px}
+aside p{margin:0;padding:0 16px 6px;color:var(--soft);font-size:15px}
 #panel #about{margin-top:20px;font-size:14px}#panel a{color:inherit}
-#panel h2{font-size:16px;margin:16px 16px 4px}
+aside h2{font-size:16px;margin:16px 16px 4px}
+#mission h2{margin-top:2px}#mission p{padding-bottom:10px}#act{margin:4px 16px 14px}
+#mission #verdict{color:var(--ink);font-weight:500}#verdict:empty{display:none}
+#mission summary{padding:10px 16px;cursor:pointer}#mission summary:hover{background:var(--line)}#mission details p{padding-top:4px}
+#mission code{font:16px/1.35 "Ubuntu Mono",monospace;color:var(--ink)}#mission .fine{margin-top:14px;font-size:14px}
 #panel li{list-style:none}#panel ul{margin:0;padding:0}
 #panel li button{display:block;width:100%;text-align:left;padding:7px 16px;min-height:44px}
 #panel li button:hover{background:var(--line)}
 #panel code{font:16px/1.35 "Ubuntu Mono",monospace;overflow-wrap:anywhere;display:block}
 #panel small{font-size:14px;color:var(--soft)}
-@media(max-width:760px){main.open{grid-template-columns:minmax(0,1fr)}main.open #panel{position:absolute;inset:0;z-index:5}}
+@media(max-width:760px){main.open{grid-template-columns:minmax(0,1fr)}main.open aside{position:absolute;inset:0;z-index:5}}
 </style>
 <main id="main">
   <div id="screen" aria-label="Terminal"></div>
   <aside id="panel" hidden><p>Click one to type it, then press Enter.</p><div id="list"></div><p id="about">Everything runs in this browser tab; nothing you type is sent anywhere. Unofficial build made from Ubuntu 24.04 packages, Linux 6.8, nmap, tcpdump and curl, run by the <a href="https://github.com/copy/v86">v86</a> emulator. <a href="THIRD-PARTY.md">Licences and sources</a>, <a href="PACKAGES.txt">package list</a>.</p></aside>
+  <aside id="mission" hidden>
+    <h2>Mission 1: the uninvited guest</h2>
+    <p>Someone on the network keeps trying to log in to this machine over SSH. Find the address, then block it.</p>
+    <p>Everyone else must still be able to connect.</p>
+    <button id="act" disabled>Start the mission</button>
+    <p id="verdict" role="status"></p>
+    <details><summary>Hint: finding the address</summary><p>The SSH service writes every login attempt to the system journal. <code>man journalctl</code> explains how to read the messages of one service.</p></details>
+    <details><summary>Hint: blocking it</summary><p>The firewall can drop everything that comes in from one address. In <code>man iptables</code>, look for the INPUT chain and the source option.</p></details>
+    <p class="fine">To check your answer, the page attacks a copy of your machine and then throws the copy away. This can take 20 seconds, longer on a slow computer, and needs about 2 GB of memory.</p>
+  </aside>
   <div id="load"><p id="stage">Getting the machine</p><div id="track"><div id="fill"></div></div><p id="why">The first visit downloads it. After that it opens from this browser.</p><button id="retry" hidden>Try again</button></div>
 </main>
 <style>
@@ -85,7 +100,9 @@ const COMMANDS=[
 const term=new Terminal({fontFamily:'"Ubuntu Mono","DejaVu Sans Mono",Consolas,monospace',fontSize:18,lineHeight:1.12,cursorBlink:true,scrollback:5000,
  theme:{background:'#2a0d22',foreground:'#f6eef3',cursor:'#f0703a',cursorAccent:'#2a0d22',selectionBackground:'#7a4a6c',black:'#1b0716',red:'#ff6b62',green:'#93d04f',yellow:'#e8c14a',blue:'#7fb0f5',magenta:'#d99ad0',cyan:'#5fd0cf',white:'#e9dce5',brightBlack:'#9a7d90',brightRed:'#ff8d85',brightGreen:'#aee572',brightYellow:'#f7d873',brightBlue:'#a5c8fa',brightMagenta:'#ecbbe5',brightCyan:'#8ce6e4',brightWhite:'#ffffff'}});
 const fit=new FitAddon.FitAddon(), ser=new SerializeAddon.SerializeAddon(); term.loadAddon(fit); term.loadAddon(ser);
-let vm=null, live=false, ctrl=false, noteTimer;
+/* must match build/vm.mjs, or the snapshot does not load */
+const HARDWARE={wasm_path:'lib/v86.wasm',memory_size:384*MB,vga_memory_size:2*MB,uart1:true,disable_speaker:true,disable_keyboard:true,disable_mouse:true,autostart:false};
+let vm=null, live=false, ctrl=false, mission=false, noteTimer;
 const note=(t,ms)=>{ $('note').textContent=t; clearTimeout(noteTimer); if(ms) noteTimer=setTimeout(()=>$('note').textContent='',ms) };
 
 /* storage in this browser: the downloaded machine and one saved machine */
@@ -93,7 +110,7 @@ const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('linux-terminal',1);r.
 const store=async(mode,fn)=>{const d=await db();try{return await new Promise((ok,no)=>{const t=d.transaction('kv',mode),q=fn(t.objectStore('kv'));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})}finally{d.close()}};
 const get=k=>store('readonly',s=>s.get(k)).catch(()=>null), put=(k,v)=>store('readwrite',s=>s.put(v,k)), del=k=>store('readwrite',s=>s.delete(k)).catch(()=>{});
 
-/* talking to the machine: serial 0 is the terminal, serial 1 carries clock and window size */
+/* talking to the machine: serial 0 is the terminal, serial 1 carries the clock, the window size and the mission */
 let queue=[], pumping=false;
 const pump=()=>{ if(!queue.length||!vm){pumping=false;return} pumping=true; const q=queue[0]; vm.serial_send_bytes(0,q.subarray(0,200)); q.length>200?queue[0]=q.subarray(200):queue.shift(); setTimeout(pump,15) };
 const send=t=>{ if(!live)return; queue.push(enc.encode(t)); if(!pumping)pump() };
@@ -130,24 +147,43 @@ async function start(){
  if(saved&&saved.id===MACHINE.id){ show(1,'Opening your saved machine'); state=await pipe(saved.data,DecompressionStream); screen=saved.screen }
  else { saved=null; state=await machine(); show(1,'Starting') }
  await new Promise(r=>setTimeout(r,30));
- vm=new V86({wasm_path:'lib/v86.wasm',memory_size:384*MB,vga_memory_size:2*MB,uart1:true,disable_speaker:true,disable_keyboard:true,disable_mouse:true,autostart:false,initial_state:{buffer:state}});
+ vm=new V86({...HARDWARE,initial_state:{buffer:state}});
  state=null; await new Promise((ok,no)=>{ vm.add_listener('emulator-ready',ok); setTimeout(()=>no(Error('timeout')),90000) });
  let buf=[],timer=0; vm.add_listener('serial0-output-byte',b=>{ buf.push(b); if(!timer)timer=setTimeout(()=>{timer=0;const b2=buf;buf=[];term.write(new Uint8Array(b2))},6) });
  await vm.run(); live=true;
  $('load').remove(); size(); clock(); term.write(screen); setTimeout(size,400); term.focus();
- $('save').disabled=false; $('fresh').hidden=!saved; if(saved)note('Saved machine from '+new Date(saved.when).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}),6000) }
+ busy(false); $('fresh').hidden=!saved; if(saved&&saved.mission)begun(); if(saved)note('Saved machine from '+new Date(saved.when).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}),6000) }
 const go=()=>start().catch(e=>{ console.error(e); $('stage').textContent='The machine did not start'; $('why').textContent=/status|incomplete|fetch|network/i.test(e.message)?'The download stopped. Check your connection and try again.':'It needs about 1 GB of free memory. Close some tabs, or open this page on a computer, and try again.'; $('retry').hidden=false });
 $('retry').onclick=go;
 
-$('save').onclick=async()=>{ const b=$('save'); b.disabled=true; note('Saving, this takes a few seconds');
- try{ const raw=await vm.save_state(), screen=ser.serialize({scrollback:300}); await put('saved',{id:MACHINE.id,when:Date.now(),screen,data:await pipe(raw,CompressionStream)}); note('Saved in this browser',4000); $('fresh').hidden=false }
+/* one heavy job at a time: saving and checking both read the whole machine */
+const busy=on=>{ $('save').disabled=$('act').disabled=on };
+$('save').onclick=async()=>{ busy(true); note('Saving, this takes a few seconds');
+ try{ const raw=await vm.save_state(), screen=ser.serialize({scrollback:300}); await put('saved',{id:MACHINE.id,when:Date.now(),screen,mission,data:await pipe(raw,CompressionStream)}); note('Saved in this browser',4000); $('fresh').hidden=false }
  catch(e){ console.error(e); note('Could not save: this browser has no room for it',6000) }
- b.disabled=false; term.focus() };
+ busy(false); term.focus() };
 let sure=0; $('fresh').onclick=async()=>{ const b=$('fresh'); if(!sure){ b.textContent='Erase saved machine?'; sure=setTimeout(()=>{sure=0;b.textContent='Start fresh'},4000); return } await del('saved'); location.reload() };
 
 const zoom=d=>{ term.options.fontSize=Math.min(30,Math.max(11,term.options.fontSize+d)); try{localStorage.setItem('lt-font',term.options.fontSize)}catch(e){} size(); term.focus() };
 $('small').onclick=()=>zoom(-1); $('big').onclick=()=>zoom(1);
-$('more').onclick=()=>{ const open=$('panel').hidden; $('panel').hidden=!open; $('main').classList.toggle('open',open); $('more').setAttribute('aria-expanded',open); term.focus() };
+/* the two side panels: opening one closes the other */
+const SIDES={more:'panel',goal:'mission'};
+for(const id in SIDES)$(id).onclick=()=>{ const open=$(SIDES[id]).hidden;
+ for(const b in SIDES){ const on=open&&b===id; $(SIDES[b]).hidden=!on; $(b).setAttribute('aria-expanded',on) }
+ $('main').classList.toggle('open',open); term.focus() };
+
+/* the mission: the page only sends two fixed orders, M to start and V to check; V goes to a copy of the machine */
+const VERDICTS={done:'Mission complete. The attacker is blocked, and everyone else still gets in.',
+ attacker:'Not yet. The attacker still gets in.', visitors:'Not yet. Normal visitors can no longer log in over SSH.',
+ none:'The mission has not started in this machine.', failed:'The copy did not start. It needs about 2 GB of free memory: close some tabs and check again.',
+ slow:'No answer in time. This computer is busy: close some tabs and check again.'};
+const begun=()=>{ mission=true; $('act').textContent='Check my answer' };
+async function check(){ const state=await vm.save_state(), twin=new Worker('twin.js');
+ try{ return await new Promise(ok=>{ setTimeout(()=>ok('slow'),150000); twin.onmessage=e=>ok(e.data); twin.onerror=()=>ok('failed'); twin.postMessage({hardware:HARDWARE,state},[state]) }) }
+ finally{ twin.terminate() } }
+$('act').onclick=async()=>{ if(!mission){ host('M'); begun(); $('verdict').textContent='The attack has started.'; term.focus(); return }
+ busy(true); $('verdict').textContent='Attacking a copy of your machine…';
+ const verdict=await check().catch(e=>{ console.error(e); return 'failed' }); $('verdict').textContent=VERDICTS[verdict]||VERDICTS.failed; busy(false); term.focus() };
 for(const [title,rows] of COMMANDS){ const h=document.createElement('h2'),u=document.createElement('ul'); h.textContent=title;
  for(const [c,why] of rows){ const li=document.createElement('li'),b=document.createElement('button'),k=document.createElement('code'),s=document.createElement('small'); k.textContent=c; s.textContent=why; b.append(k,s); b.onclick=()=>{ send('\x15'+c); if(innerWidth<=760)$('more').click(); term.focus() }; li.append(b); u.append(li) }
  $('list').append(h,u) }

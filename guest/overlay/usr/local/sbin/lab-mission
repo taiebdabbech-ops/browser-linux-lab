@@ -1,0 +1,36 @@
+#!/bin/bash
+# Mission 1: someone keeps trying to log in here over SSH. Find the address, then block it.
+#   start    choose the attacker's address and begin the attack
+#   attack   the attack itself, run by lab-attack.service on the network of "server"
+#   check    try the attack again and print the verdict. Meant for a copy of the machine: see web/twin.js
+target=10.10.0.10 visitor=10.10.0.20 file=/run/lab-attacker
+attacker=$(cat $file 2>/dev/null)
+
+# Can address $1 reach the SSH server of $2 within $3 seconds?
+reaches(){ ip netns exec server timeout "$3" nc -d -s "$1" "$2" 22 | head -c 7 | grep -q SSH-2; }
+
+case $1 in
+start)
+  [ "$attacker" ] || echo "10.10.0.$((RANDOM % 100 + 100))" > $file
+  systemctl start --no-block lab-attack ;;
+attack)
+  ip addr replace "$attacker/24" dev eth0
+  export SSH_ASKPASS=$0 SSH_ASKPASS_REQUIRE=force     # ssh asks this script for the password, see the last case
+  while :; do for user in root admin oracle backup test; do
+    timeout 30 ssh -b "$attacker" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=QUIET \
+      -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 "$user@$target" true
+    sleep 8
+  done; done ;;
+check)
+  [ "$attacker" ] || { echo none; exit; }
+  ip netns exec server ip addr replace "$attacker/24" dev eth0
+  # How slow is this computer? "server" connects to itself, which no firewall rule made here can stop. Without this,
+  # an attack that only ran out of time would look like a blocked one.
+  SECONDS=0; reaches $visitor $visitor 60 || { echo slow; exit; }
+  limit=$((3 * SECONDS + 3))
+  # A normal visitor must still get in: blocking everyone, or stopping the service, is not a defence.
+  if ! reaches $visitor $target $limit; then echo visitors
+  elif reaches "$attacker" $target $limit; then echo attacker
+  else echo done; fi ;;
+*password*) echo 123456 ;;
+esac

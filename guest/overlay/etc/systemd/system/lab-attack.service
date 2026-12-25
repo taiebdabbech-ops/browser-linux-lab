@@ -1,0 +1,9 @@
+[Unit]
+Description=Mission 1: log in attempts from the practice network
+Requires=lab-net.service
+After=lab-net.service
+[Service]
+NetworkNamespacePath=/run/netns/server
+ExecStart=/usr/local/sbin/lab-mission attack
+StandardOutput=null
+StandardError=null

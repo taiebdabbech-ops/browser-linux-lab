@@ -2,11 +2,16 @@
 # Listens on the second serial port for the web page (or the build):
 #   T <unix time> <time zone>   set the clock, because a snapshot wakes up in the past
 #   S <columns> <rows>          match the size of the terminal on screen
+#   M                           start the mission
+#   V                           check the mission, and answer "V <verdict>"
 #   X                           prepare for the snapshot (build only, script deletes itself)
+# This runs as root: every order is fixed, and nothing the page sends is ever run as a command.
 stty -F /dev/ttyS1 115200 raw -echo
 exec 3<>/dev/ttyS1
 while read -r c a b <&3; do case $c in
  T) date -s "@$a" >/dev/null; [ -f "/usr/share/zoneinfo/$b" ] && ln -sf "/usr/share/zoneinfo/$b" /etc/localtime ;;
  S) stty -F /dev/ttyS0 cols "$a" rows "$b" ;;
+ M) /usr/local/sbin/lab-mission start ;;
+ V) echo "V $(/usr/local/sbin/lab-mission check)" >&3 ;;
  X) [ -f /root/snap.sh ] && bash /root/snap.sh ;;
 esac; done
